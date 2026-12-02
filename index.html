@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Domů</title>
+<style>
+/* Sized in vh so it scales on any TV browser resolution (720p/1080p). 1vh = 10.8px at 1080p. */
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1117;color:#f4f6f8;
+  font-family:"Segoe UI","Roboto","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+#bg,#bg2{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;background-size:cover;background-position:center;
+  transition:opacity 1.6s ease}
+#bg2{opacity:0}
+#shade{position:fixed;top:0;left:0;right:0;bottom:0;
+  background:linear-gradient(180deg,rgba(0,0,0,.28) 0%,rgba(0,0,0,0) 35%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45) 100%)}
+.scene{position:fixed;top:0;left:0;right:0;bottom:0}
+
+/* ---------- glass ---------- */
+.glass{position:relative;border-radius:3.2vh;
+  background:rgba(22,26,32,.42);
+  border:1px solid rgba(255,255,255,.16);
+  box-shadow:0 2.4vh 6vh rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.18)}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+  .glass.blur{background:rgba(30,34,42,.26);
+    -webkit-backdrop-filter:blur(28px) saturate(140%);backdrop-filter:blur(28px) saturate(140%)}
+}
+body.lite .glass{background:rgba(18,22,28,.62);-webkit-backdrop-filter:none;backdrop-filter:none}
+
+main{position:fixed;left:6.5vh;right:6.5vh;top:6vh;bottom:6vh}
+
+/* ---------- clock ---------- */
+#clock{position:absolute;left:0;top:0}
+#time{font-size:17vh;font-weight:200;letter-spacing:-.04em;line-height:1;
+  text-shadow:0 .4vh 3vh rgba(0,0,0,.35)}
+#date{font-size:3.4vh;font-weight:400;margin-top:1.2vh;opacity:.92;text-shadow:0 .2vh 1.5vh rgba(0,0,0,.4)}
+body.compact #time{font-size:9vh}
+body.compact #date{font-size:2.6vh}
+
+/* ---------- weather ---------- */
+#weather{position:absolute;right:0;top:0;width:52vh;padding:3vh 3.4vh}
+.wnow{display:flex;align-items:center}
+.wnow svg{width:9vh;height:9vh;flex:none}
+.wtemp{font-size:8vh;font-weight:300;margin-left:2vh;line-height:1}
+.wtxt{margin-left:2.2vh}
+.wcity{font-size:2.6vh;font-weight:600}
+.wdesc{font-size:2.2vh;opacity:.85;margin-top:.4vh}
+.wdays{display:flex;justify-content:space-between;margin-top:2.6vh;padding-top:2.2vh;border-top:1px solid rgba(255,255,255,.14)}
+.wday{text-align:center;font-size:2vh;width:20%}
+.wday svg{width:4.4vh;height:4.4vh;display:block;margin:.6vh auto}
+.wday b{font-weight:600}
+.wday span{opacity:.65}
+#wstate{font-size:1.7vh;opacity:.7;margin-top:1.6vh}
+#wstate.warn{color:#ffd58a;opacity:1}
+
+/* ---------- bottom bar ---------- */
+#bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:flex-end;justify-content:space-between}
+#actions{display:flex;padding:1.2vh;border-radius:3vh}
+.btn{font:inherit;font-size:2.3vh;color:#f4f6f8;background:transparent;border:0;border-radius:2.2vh;
+  padding:1.7vh 2.8vh;margin:0 .4vh;outline:none;transition:background .18s,transform .18s,box-shadow .18s}
+.btn:focus,.btn.focus{background:rgba(255,255,255,.92);color:#11151a;transform:scale(1.06);
+  box-shadow:0 1vh 3vh rgba(0,0,0,.35)}
+#credit{font-size:1.6vh;opacity:.7;text-align:right;max-width:60vh;text-shadow:0 .2vh 1vh rgba(0,0,0,.6)}
+
+/* ---------- overlay ---------- */
+#overlay{position:fixed;top:0;left:0;right:0;bottom:0;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.35)}
+#overlay.open{display:flex}
+#panel{width:160vh;max-height:88vh;padding:3.4vh 4vh;box-sizing:border-box;overflow:hidden}
+#panel h2{margin:0 0 2.6vh;font-size:3.4vh;font-weight:500}
+#grid{display:flex;flex-wrap:wrap;margin:-1vh}
+.tile{width:25%;padding:.9vh;box-sizing:border-box}
+.tile .in{height:15vh;border-radius:2vh;background-size:cover;background-position:center;position:relative;
+  border:.4vh solid transparent;transition:transform .18s,border-color .18s}
+.tile .in span{position:absolute;left:1.4vh;bottom:1.2vh;font-size:1.9vh;text-shadow:0 .2vh 1vh rgba(0,0,0,.8)}
+.tile.focus .in{border-color:#fff;transform:scale(1.04)}
+.tile.current .in:after{content:"";position:absolute;right:1.4vh;top:1.4vh;width:1.6vh;height:1.6vh;border-radius:50%;
+  background:#fff;box-shadow:0 0 0 .5vh rgba(255,255,255,.3)}
+#hint{font-size:1.8vh;opacity:.7;margin-top:1.6vh}
+
+@media (prefers-reduced-motion: reduce){ #bg,#bg2,.btn,.tile .in{transition:none} }
+</style>
+</head>
+<body>
+<div id="bg" class="scene"></div><div id="bg2" class="scene"></div><div id="shade"></div>
+
+<main>
+  <section id="clock">
+    <div id="time">--:--</div>
+    <div id="date">&nbsp;</div>
+  </section>
+
+  <section id="weather" class="glass blur" aria-live="polite">
+    <div class="wnow">
+      <span id="wicon"></span>
+      <div class="wtemp" id="wtemp">--°</div>
+      <div class="wtxt"><div class="wcity" id="wcity"></div><div class="wdesc" id="wdesc">Načítám počasí…</div></div>
+    </div>
+    <div class="wdays" id="wdays"></div>
+    <div id="wstate"></div>
+  </section>
+
+  <section id="bar">
+    <nav id="actions" class="glass blur">
+      <button class="btn" id="bBg">Pozadí</button>
+      <button class="btn" id="bClock">Velikost hodin</button>
+      <button class="btn" id="bLite">Efekty skla</button>
+    </nav>
+    <div id="credit"></div>
+  </section>
+</main>
+
+<div id="overlay" role="dialog" aria-label="Výběr pozadí">
+  <div id="panel" class="glass blur">
+    <h2>Vyberte pozadí</h2>
+    <div id="grid"></div>
+    <div id="hint">Šipky: pohyb &middot; OK: vybrat &middot; Zpět: zavřít</div>
+  </div>
+</div>
+
+<script src="config.js"></script>
+<script src="backgrounds/credits.js"></script>
+<script>
+(function(){
+"use strict";
+var CFG = window.TV_CONFIG || {};
+var CITY = CFG.city || {name:"Havlíčkův Brod", lat:49.6079, lon:15.5807};
+var TZ = CFG.timezone || "Europe/Prague";
+var LOCALE = CFG.locale || "cs-CZ";
+var $ = function(id){return document.getElementById(id);};
+
+/* ---------------- storage (wrapped: some TV browsers throw) ---------------- */
+function load(k,d){try{var v=localStorage.getItem("tvhome."+k);return v===null?d:JSON.parse(v);}catch(e){return d;}}
+function save(k,v){try{localStorage.setItem("tvhome."+k,JSON.stringify(v));}catch(e){}}
+
+/* ---------------- clock (offline) ---------------- */
+var fmtTime, fmtDate;
+try{
+  fmtTime=new Intl.DateTimeFormat(LOCALE,{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:TZ});
+  fmtDate=new Intl.DateTimeFormat(LOCALE,{weekday:"long",day:"numeric",month:"long",timeZone:TZ});
+}catch(e){ fmtTime=null; }
+var DAYS=["neděle","pondělí","úterý","středa","čtvrtek","pátek","sobota"];
+var MONTHS=["ledna","února","března","dubna","května","června","července","srpna","září","října","listopadu","prosince"];
+function pad(n){return n<10?"0"+n:""+n;}
+function tick(){
+  var d=new Date();
+  if(fmtTime){ $("time").textContent=fmtTime.format(d); var s=fmtDate.format(d); $("date").textContent=s.charAt(0).toUpperCase()+s.slice(1); }
+  else{ $("time").textContent=pad(d.getHours())+":"+pad(d.getMinutes());
+        var t=DAYS[d.getDay()]+" "+d.getDate()+". "+MONTHS[d.getMonth()]; $("date").textContent=t.charAt(0).toUpperCase()+t.slice(1); }
+  setTimeout(tick,1000-(d.getTime()%1000)+20);
+}
+tick();
+
+/* ---------------- weather (Open-Meteo, cached, honest staleness) ---------------- */
+var WMO={0:["Jasno","sun"],1:["Převážně jasno","sun"],2:["Polojasno","partly"],3:["Zataženo","cloud"],
+  45:["Mlha","fog"],48:["Námraza a mlha","fog"],51:["Slabé mrholení","drizzle"],53:["Mrholení","drizzle"],55:["Silné mrholení","drizzle"],
+  56:["Mrznoucí mrholení","drizzle"],57:["Mrznoucí mrholení","drizzle"],61:["Slabý déšť","rain"],63:["Déšť","rain"],65:["Silný déšť","rain"],
+  66:["Mrznoucí déšť","rain"],67:["Mrznoucí déšť","rain"],71:["Slabé sněžení","snow"],73:["Sněžení","snow"],75:["Silné sněžení","snow"],
+  77:["Sněhová zrna","snow"],80:["Přeháňky","rain"],81:["Přeháňky","rain"],82:["Silné přeháňky","rain"],85:["Sněhové přeháňky","snow"],
+  86:["Sněhové přeháňky","snow"],95:["Bouřka","storm"],96:["Bouřka s kroupami","storm"],99:["Bouřka s kroupami","storm"]};
+var I='<svg viewBox="0 0 64 64" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">';
+var CL='<path d="M20 46h26a10 10 0 0 0 0-20 14 14 0 0 0-27-2A11 11 0 0 0 20 46z" fill="rgba(255,255,255,.18)"/>';
+var ICONS={
+  sun:I+'<circle cx="32" cy="32" r="11" fill="#ffd36b" stroke="#ffd36b"/><g stroke="#ffd36b"><path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M15 49l4-4M45 19l4-4"/></g></svg>',
+  partly:I+'<circle cx="24" cy="24" r="9" fill="#ffd36b" stroke="#ffd36b"/>'+CL+'</svg>',
+  cloud:I+CL+'</svg>',
+  fog:I+'<path d="M12 26h40M8 34h44M14 42h36M18 50h28"/></svg>',
+  drizzle:I+CL+'<path d="M24 52v2M34 52v2M44 52v2" stroke="#9fd0ff"/></svg>',
+  rain:I+CL+'<path d="M24 50l-3 7M34 50l-3 7M44 50l-3 7" stroke="#9fd0ff"/></svg>',
+  snow:I+CL+'<path d="M24 53h.1M34 56h.1M44 53h.1M29 60h.1M39 60h.1" stroke-width="5"/></svg>',
+  storm:I+CL+'<path d="M34 46l-6 9h8l-5 8" stroke="#ffd36b"/></svg>'};
+function wmo(c){return WMO[c]||["—","cloud"];}
+
+function renderWeather(w){
+  if(!w){return;}
+  var c=w.current, now=wmo(c.weather_code);
+  $("wcity").textContent=CITY.name;
+  $("wicon").innerHTML=ICONS[now[1]];
+  $("wtemp").textContent=Math.round(c.temperature_2m)+"°";
+  $("wdesc").textContent=now[0]+" · pocitově "+Math.round(c.apparent_temperature)+"°";
+  var h="", d=w.daily;
+  for(var i=1;i<Math.min(6,d.time.length);i++){
+    var dt=new Date(d.time[i]+"T12:00:00"); var name=DAYS[dt.getDay()].slice(0,2);
+    h+='<div class="wday"><b>'+name.charAt(0).toUpperCase()+name.slice(1)+'</b>'+ICONS[wmo(d.weather_code[i])[1]]+
+       '<b>'+Math.round(d.temperature_2m_max[i])+'°</b> <span>'+Math.round(d.temperature_2m_min[i])+'°</span></div>';
+  }
+  $("wdays").innerHTML=h;
+}
+function stateLine(){
+  var w=load("weather",null), el=$("wstate");
+  if(!w){el.textContent="Počasí zatím není k dispozici (offline)";el.className="warn";return;}
+  var mins=Math.round((Date.now()-w.fetched)/60000);
+  var age=mins<1?"právě teď":mins<60?"před "+mins+" min":"před "+Math.round(mins/60)+" h";
+  if(mins>90){el.textContent="Offline – údaje z "+age;el.className="warn";}
+  else{el.textContent="Aktualizováno "+age+" · Open-Meteo";el.className="";}
+}
+function fetchWeather(){
+  var url="https://api.open-meteo.com/v1/forecast?latitude="+CITY.lat+"&longitude="+CITY.lon+
+    "&current=temperature_2m,apparent_temperature,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min"+
+    "&timezone="+encodeURIComponent(TZ)+"&forecast_days=6";
+  var x=new XMLHttpRequest();
+  x.open("GET",url,true); x.timeout=15000;
+  x.onload=function(){
+    if(x.status===200){try{var w=JSON.parse(x.responseText); w.fetched=Date.now(); save("weather",w); renderWeather(w);}catch(e){}}
+    stateLine();
+  };
+  x.onerror=x.ontimeout=stateLine;
+  x.send();
+}
+renderWeather(load("weather",null)); stateLine();
+fetchWeather();
+setInterval(fetchWeather,30*60*1000);   // 48 calls/day, far under Open-Meteo's free limits
+setInterval(stateLine,60*1000);
+
+/* ---------------- backgrounds ---------------- */
+// Built-in scenes need no files or network, so the page is never blank.
+var SCENES=[
+ {id:"s-dusk",title:"Soumrak nad kopci",css:
+  "radial-gradient(ellipse at 70% 78%,rgba(255,170,110,.55),rgba(255,170,110,0) 45%),"+
+  "linear-gradient(180deg,#1c2541 0%,#3a3f6b 38%,#a0607a 66%,#f0a36b 86%,#2a2238 100%)",
+  svg:"M0 820 C300 720 520 760 760 700 C1000 640 1220 720 1500 690 C1700 670 1820 700 1920 690 L1920 1080 L0 1080Z|"+
+      "M0 900 C260 840 560 880 820 830 C1100 780 1400 860 1920 800 L1920 1080 L0 1080Z"},
+ {id:"s-lake",title:"Klidné jezero",css:"linear-gradient(180deg,#0f2027 0%,#203a43 45%,#2c5364 60%,#1b2f3a 61%,#0b1820 100%)",
+  svg:"M0 640 C200 600 380 610 600 580 C820 550 1000 600 1300 570 C1550 545 1750 590 1920 575 L1920 655 L0 655Z"},
+ {id:"s-night",title:"Noční město",css:"radial-gradient(ellipse at 50% 120%,rgba(255,190,120,.35),rgba(0,0,0,0) 55%),linear-gradient(180deg,#05070d 0%,#111a2e 55%,#1e2740 100%)",
+  svg:"M0 1080 L0 860 L90 860 L90 780 L170 780 L170 880 L260 880 L260 720 L330 720 L330 820 L420 820 L420 690 L520 690 L520 860 L640 860 L640 760 L720 760 L720 640 L800 640 L800 840 L930 840 L930 740 L1040 740 L1040 880 L1150 880 L1150 700 L1240 700 L1240 800 L1360 800 L1360 660 L1450 660 L1450 860 L1580 860 L1580 760 L1700 760 L1700 840 L1820 840 L1820 780 L1920 780 L1920 1080Z"}
+];
+var PHOTOS=(window.TV_BACKGROUNDS||[]).map(function(p){p.photo=true;return p;});
+var ALL=PHOTOS.concat(SCENES);
+
+function sceneLayers(s){
+  var paths=(s.svg||"").split("|"), svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMax slice">';
+  for(var i=0;i<paths.length;i++){ if(paths[i]) svg+='<path d="'+paths[i]+'" fill="rgba(8,10,18,'+(0.55+i*0.25)+')"/>'; }
+  svg+='</svg>';
+  return 'url("data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'"),'+s.css;
+}
+function bgValue(b){ return b.photo ? 'url("backgrounds/'+b.file+'")' : sceneLayers(b); }
+var front=$("bg"), back=$("bg2");
+function showBg(b, instant){
+  back.style.backgroundImage=bgValue(b);
+  var reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(instant||reduce){ front.style.backgroundImage=back.style.backgroundImage; back.style.opacity=0; }
+  else{ back.style.opacity=1; setTimeout(function(){front.style.backgroundImage=back.style.backgroundImage;back.style.opacity=0;},1700); }
+  $("credit").textContent=b.photo ? (b.title+" · "+b.author+" · "+b.license) : b.title;
+}
+var current=load("bg",null), cur=null;
+for(var i=0;i<ALL.length;i++){ if(ALL[i].id===current) cur=ALL[i]; }
+cur=cur||ALL[0];
+showBg(cur,true);
+
+/* ---------------- settings toggles ---------------- */
+if(load("compact",false)) document.body.className+=" compact";
+if(load("lite",false)) document.body.className+=" lite";
+function toggleClass(c,k){ var on=document.body.className.indexOf(c)<0;
+  document.body.className=on?(document.body.className+" "+c):document.body.className.replace(" "+c,"").replace(c,"");
+  save(k,on); }
+
+/* ---------------- remote navigation ---------------- */
+var KEY={LEFT:[37,21],UP:[38,19],RIGHT:[39,22],DOWN:[40,20],OK:[13,23,66],BACK:[8,27,461,10009,166,4]};
+function is(k,name){return KEY[name].indexOf(k)>=0;}
+var buttons=[$("bBg"),$("bClock"),$("bLite")], bi=0, mode="home", gi=0, opener=null, lastKey=0;
+function focusBtn(i){ bi=Math.max(0,Math.min(buttons.length-1,i));
+  for(var j=0;j<buttons.length;j++) buttons[j].className="btn"+(j===bi?" focus":"");
+  try{buttons[bi].focus();}catch(e){} }
+function buildGrid(){
+  var h="";
+  for(var i=0;i<ALL.length;i++){
+    var b=ALL[i], img=b.photo?'url(&quot;backgrounds/'+(b.thumb||b.file)+'&quot;)':sceneLayers(b).replace(/"/g,"&quot;");
+    h+='<div class="tile'+(b===cur?" current":"")+'" data-i="'+i+'"><div class="in" style="background-image:'+img+'"><span>'+b.title+'</span></div></div>';
+  }
+  $("grid").innerHTML=h;
+}
+function focusTile(i){ var tiles=$("grid").children; gi=Math.max(0,Math.min(tiles.length-1,i));
+  for(var j=0;j<tiles.length;j++) tiles[j].className="tile"+(j===gi?" focus":"")+(ALL[j]===cur?" current":""); }
+function openOverlay(){ opener=bi; mode="grid"; buildGrid(); $("overlay").className="open"; focusTile(ALL.indexOf(cur)); }
+function closeOverlay(){ mode="home"; $("overlay").className=""; focusBtn(opener===null?0:opener); }   // focus returns to opener
+function activate(i){
+  if(i===0) openOverlay();
+  else if(i===1) toggleClass("compact","compact");
+  else if(i===2) toggleClass("lite","lite");
+}
+document.addEventListener("keydown",function(e){
+  var k=e.keyCode, t=Date.now();
+  if(t-lastKey<120 && !is(k,"OK") && !is(k,"BACK")){ e.preventDefault(); return; }   // tame key-repeat
+  lastKey=t;
+  if(mode==="home"){
+    if(is(k,"LEFT")) focusBtn(bi-1);
+    else if(is(k,"RIGHT")) focusBtn(bi+1);
+    else if(is(k,"OK")) activate(bi);
+    else if(is(k,"UP")||is(k,"DOWN")) focusBtn(bi);
+    else return;
+    e.preventDefault();
+  } else {
+    var cols=4;
+    if(is(k,"LEFT")) focusTile(gi-1);
+    else if(is(k,"RIGHT")) focusTile(gi+1);
+    else if(is(k,"UP")) focusTile(gi-cols);
+    else if(is(k,"DOWN")) focusTile(gi+cols);
+    else if(is(k,"OK")){ cur=ALL[gi]; save("bg",cur.id); showBg(cur); closeOverlay(); }
+    else if(is(k,"BACK")) closeOverlay();
+    else return;
+    e.preventDefault();
+  }
+},true);
+for(var b=0;b<buttons.length;b++){(function(n){buttons[n].onclick=function(){focusBtn(n);activate(n);};})(b);}
+$("grid").onclick=function(e){var el=e.target; while(el&&!el.getAttribute("data-i")) el=el.parentNode;
+  if(el){cur=ALL[+el.getAttribute("data-i")];save("bg",cur.id);showBg(cur);closeOverlay();}};
+focusBtn(0);
+})();
+</script>
+</body>
+</html>
